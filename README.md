@@ -4,26 +4,45 @@
 [![rank](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/tacty/undervisited-radar-01/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
 [![reward](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/tacty/undervisited-radar-01/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
 
-An offline forecaster that ranks under-visited Roblox games by their chance of
-passing 100,000 visits within 30 days. It reads one JSON snapshot (each game's
-name, creator, total visits, favorites, average session length, days since
-release and 14 daily visit counts) from `/input/<id>.in` and writes a ranked
-shortlist of game ids to `/output/<id>.out` — only games below 25,000 total
-visits. No network, deterministic, about 150–260 ms per snapshot.
+A small offline program that looks at a snapshot of Roblox games and names
+the little ones — under 25,000 visits — most likely to reach 100,000 visits
+in the next 30 days, surest first. It takes one JSON snapshot (name, creator,
+total visits, favorites, average session length, days since release, and the
+last 14 days of daily visits per game) and writes a ranked list of at most
+10 game ids. No network access, no randomness: the same snapshot always
+produces the same answer, in about 150 ms a case.
 
-How it picks: each game's 30-day visits are predicted from a spike-proof
-level (the smallest of the last three non-zero daily counts) times exponential
-growth at the slower of its long-run and recent-week log-slopes (capped at
-0.15/day), tilted by favorites share and session length. Spike-decay and
-fading-launch guards kill the false-positive archetypes, new launches are
-treated as discounted lottery tickets, and a platform-drift gate returns an
-empty list when the whole platform is flat (dead weeks). The list cap adapts
-to drift: 6 in quiet weeks, 10 in viral weeks.
+## How it decides
 
-Practice pack (house checker): 12 of 13 cases pass at full marks, 92/100
-points — 12/12 pass at the 0.2 bar, 11/12 at 0.4, 9/12 at 0.6; the one miss
-(p02, 0.387) sits a single rank swap short of the 0.4 bar, and all three
-no-breakout weeks correctly return an empty list.
+Each game gets a 30-day forecast built from its daily counts:
+
+- **Level** — the lowest of its last three days with visits, so one huge
+  day cannot flatter it.
+- **Growth** — the slower of its long-run climb (first days to that level)
+  and its last-week trend, capped at 0.15 a day, so a surge that already
+  stalled is never projected forward.
+- **Staying power** — a nudge up for games whose visits turn into favorites
+  and whose sessions run long.
+- **Guards** — a game is dropped when today has fallen below 60% of the
+  last four days' peak (a spike already dying) or when its last week slopes
+  down. Games with fewer than five days of history are treated as lottery
+  tickets instead, at a discount.
+- **Week gate** — the whole platform's drift is measured first. When the
+  platform is flat, the answer is an empty list: dead weeks have no
+  breakouts to find. The shortlist is capped at 6 picks in quiet weeks
+  and 10 in viral ones.
+
+A game makes the list only when its conservative forecast clears the visits
+it still needs to reach 100,000; the list is ordered by how far each
+forecast clears that bar.
+
+## Practice results
+
+`grade-local` on the kit's 13 public examples: **12 of 13 pass, 92/100
+points**. Per case: ex1 1.000, p01 0.613, p02 0.387, p03 0.765, p04 0.723,
+p05 0.553, p06 0.500, p07 0.678, p08 0.857, p09 0.709, p10 1.000, p11 1.000,
+p12 1.000. The single miss is p02, a known near-miss just under the 0.4
+bar; all three weeks with no breakouts correctly return an empty list.
 
 ## Run it
 
@@ -33,7 +52,7 @@ node main.ts <snapshot.in> <answer.out>
 
 With no arguments it reads the single `.in` file in `/input` (or
 `$MAKEFUN_INPUT_DIR`) and writes the matching `.out` to `/output` (or
-`$MAKEFUN_OUTPUT_DIR`).
+`$MAKEFUN_OUTPUT_DIR`). Node 22, no dependencies.
 
 ---
 
