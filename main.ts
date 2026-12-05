@@ -20,6 +20,7 @@ type Game = {
 const BREAKOUT = 100_000;
 const ELIGIBLE_UNDER = 25_000;
 const MAX_GROWTH = 0.15; // per day, cap on the forecast growth rate
+const MIN_GROWTH = 0.05; // per day, floor: slower growers do not break out
 const DEAD_DRIFT = 0.01; // platform drift below this: nothing breaks out
 const VIRAL_DRIFT = 0.03; // drift at/above this: full 10-pick list
 
@@ -68,7 +69,9 @@ function rankKey(g: Game): number | null {
     (1 + (0.5 * Math.max(0, g.avg_session_min - 10)) / 20);
   const need = BREAKOUT - g.visits;
   if (nz.length < 5) {
-    // Barely any history: a lottery ticket, discounted 4-for-3.
+    // Barely any history: a lottery ticket, discounted 4-for-3. Growth
+    // extrapolation was tried here and rejected: it floods the list with
+    // young launches and drops the practice total from 8.79 to 5.58.
     const forecast = level * 30 * (4 / 3) * quality;
     return forecast >= need ? forecast / need : null;
   }
@@ -79,6 +82,11 @@ function rankKey(g: Game): number | null {
   const early = (nz[0] + nz[1] + nz[2]) / 3;
   const span = nzAt[nzAt.length - 1] - (nzAt[0] + nzAt[2]) / 2;
   const raw = Math.min((Math.log(level) - Math.log(early)) / span, recent);
+  // Flat-high games do not break out: a forecast that only holds a high
+  // level for 30 days falls short in practice, while every true breakout
+  // in the practice weeks grew at 0.066/day or faster and every
+  // sub-0.05 gate-passer was a miss. Drop slow growers outright.
+  if (raw < MIN_GROWTH) return null;
   const gate = monthVisits(level, Math.min(raw, MAX_GROWTH)) * quality;
   if (gate < need) return null;
   return (monthVisits(level, raw) * quality) / need;
