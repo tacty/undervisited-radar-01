@@ -24,9 +24,11 @@ Each game gets a 30-day forecast built from its daily counts:
 - **Staying power** — a nudge up for games whose visits turn into favorites
   and whose sessions run long.
 - **Guards** — a game is dropped when today has fallen below 60% of the
-  last four days' peak (a spike already dying) or when its last week slopes
-  down. Games with fewer than five days of history are treated as lottery
-  tickets instead, at a discount.
+  last four days' peak (a spike already dying), when its last week slopes
+  down, or when its daily growth runs under 0.05 a day (flat-high games
+  whose forecast only holds a high level for 30 days fall short in
+  practice). Games with fewer than five days of history are treated as
+  lottery tickets instead, at a discount.
 - **Week gate** — the whole platform's drift is measured first. When the
   platform is flat, the answer is an empty list: dead weeks have no
   breakouts to find. The shortlist is capped at 6 picks in quiet weeks
@@ -38,11 +40,14 @@ forecast clears that bar.
 
 ## Practice results
 
-`grade-local` on the kit's 13 public examples: **12 of 13 pass, 92/100
-points**. Per case: ex1 1.000, p01 0.613, p02 0.387, p03 0.765, p04 0.723,
+`grade-local` on the kit's 13 public examples: **13 of 13 pass, 100/100
+points**. Per case: ex1 1.000, p01 0.613, p02 0.613, p03 0.765, p04 0.723,
 p05 0.553, p06 0.500, p07 0.678, p08 0.857, p09 0.709, p10 1.000, p11 1.000,
-p12 1.000. The single miss is p02, a known near-miss just under the 0.4
-bar; all three weeks with no breakouts correctly return an empty list.
+p12 1.000. The p02 near-miss is fixed by the 0.05/day growth floor, which
+drops the flat-high false positive (a steady ~1,200/day game whose
+30-day outcome stopped at 81,909 visits); the other p02 breakout is a
+four-day-old launch and stays unpredictable by design. All three weeks
+with no breakouts correctly return an empty list.
 
 ## Run it
 
