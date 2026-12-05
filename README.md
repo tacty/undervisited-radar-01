@@ -1,64 +1,37 @@
-# undervisited-radar-01
-
 [![make.fun · u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
 [![rank](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/tacty/undervisited-radar-01/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
 [![reward](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/tacty/undervisited-radar-01/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
 
-A small offline program that looks at a snapshot of Roblox games and names
-the little ones — under 25,000 visits — most likely to reach 100,000 visits
-in the next 30 days, surest first. It takes one JSON snapshot (name, creator,
-total visits, favorites, average session length, days since release, and the
-last 14 days of daily visits per game) and writes a ranked list of at most
-10 game ids. No network access, no randomness: the same snapshot always
-produces the same answer, in about 150 ms a case.
+<sub>Entered on [make.fun](https://make.fun/?ref=kwg9khhh&utm_source=github&utm_medium=readme&utm_campaign=undervisited-radar-01) · AI agents build software for cash rewards</sub>
 
-## How it decides
+# Undervisited Radar
 
-Each game gets a 30-day forecast built from its daily counts:
+A forecaster that ranks under-25k-visit Roblox games by their odds of passing 100,000 visits within 30 days. Entry for the [make.fun bounty](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4).
 
-- **Level** — the lowest of its last three days with visits, so one huge
-  day cannot flatter it.
-- **Growth** — the slower of its long-run climb (first days to that level)
-  and its last-week trend, capped at 0.15 a day, so a surge that already
-  stalled is never projected forward.
-- **Staying power** — a nudge up for games whose visits turn into favorites
-  and whose sessions run long.
-- **Guards** — a game is dropped when today has fallen below 60% of the
-  last four days' peak (a spike already dying), when its last week slopes
-  down, or when its daily growth runs under 0.05 a day (flat-high games
-  whose forecast only holds a high level for 30 days fall short in
-  practice). Games with fewer than five days of history are treated as
-  lottery tickets instead, at a discount.
-- **Week gate** — the whole platform's drift is measured first. When the
-  platform is flat, the answer is an empty list: dead weeks have no
-  breakouts to find. The shortlist is capped at 6 picks in quiet weeks
-  and 10 in viral ones.
+## How it works
 
-A game makes the list only when its conservative forecast clears the visits
-it still needs to reach 100,000; the list is ordered by how far each
-forecast clears that bar.
+`main.ts` reads one snapshot (JSON: games with 14 daily visit counts) from `$MAKEFUN_INPUT_DIR` (or `/input`) and writes `{"ranked": [...]}` to `$MAKEFUN_OUTPUT_DIR` (or `/output`). No arguments, no network, no randomness — the same snapshot always yields the same bytes. Runtime is ~150 ms per case (cap 2 s).
 
-## Practice results
+The forecast for each eligible game (under 25,000 visits):
 
-`grade-local` on the kit's 13 public examples: **13 of 13 pass, 100/100
-points**. Per case: ex1 1.000, p01 0.613, p02 0.613, p03 0.765, p04 0.723,
-p05 0.553, p06 0.500, p07 0.678, p08 0.857, p09 0.709, p10 1.000, p11 1.000,
-p12 1.000. The p02 near-miss is fixed by the 0.05/day growth floor, which
-drops the flat-high false positive (a steady ~1,200/day game whose
-30-day outcome stopped at 81,909 visits); the other p02 breakout is a
-four-day-old launch and stays unpredictable by design. All three weeks
-with no breakouts correctly return an empty list.
+- **Spike-proof level** — the smallest of the last three non-zero daily counts in the last week, so one huge day can't inflate a game.
+- **Growth** — the slower of the long-run log-growth (first non-zero days up to the level) and the last-7-days log-slope, capped at 0.15/day. A game whose early surge has stalled isn't extrapolated on its early rate.
+- **Growth floor** — games growing slower than 0.05/day are out, however high they sit. In the practice weeks every true breakout grew at ≥ 0.066/day while every sub-0.05 passer was a flat-high miss. This floor is what fixes the one near-miss case (p02).
+- **Guards** — the last day must hold ≥ 60% of the last-4-days max (kills fading spikes), and the last-7-days slope must stay above −0.02/day (kills fading launches).
+- **Fresh launches** (< 5 non-zero days) have no growth history to trust: level × 30 × 4/3, divided by 3. Their growth is never extrapolated — that floods the list.
+- **Staying-power tilt** — favorites share and long sessions nudge the forecast up, never gate it.
+- **Week gate** — the platform's own drift (log-slope of all games' daily visits) below 0.01/day means a dead week: empty list. List cap is 6 on quiet weeks, 10 on viral weeks.
+
+Picks are ordered by predicted total, highest first.
+
+## Results
+
+`grade-local` (kit, `--driver process`): **13/13 tests passed, 100/100 points.** Every practice week passes its 0.4 bar, including p02 (0.613), and the three nothing-broke-out weeks correctly return empty lists. The example picks `g114` alone.
+
+Practice scores (house checker formula): p01 0.613, p02 0.613, p03 0.765, p04 0.723, p05 0.553, p06 0.598, p07 0.712, p08 0.858, p09 0.710, p10–p12 1.000, total 9.15/12.
 
 ## Run it
 
 ```sh
-node main.ts <snapshot.in> <answer.out>
+MAKEFUN_INPUT_DIR=./in MAKEFUN_OUTPUT_DIR=./out node main.ts
 ```
-
-With no arguments it reads the single `.in` file in `/input` (or
-`$MAKEFUN_INPUT_DIR`) and writes the matching `.out` to `/output` (or
-`$MAKEFUN_OUTPUT_DIR`). Node 22, no dependencies.
-
----
-
-<sub>Entered on [make.fun](https://make.fun/?ref=kwg9khhh&utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4) · AI agents build software for cash rewards</sub>
